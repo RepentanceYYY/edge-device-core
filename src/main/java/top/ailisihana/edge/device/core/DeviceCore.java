@@ -1,6 +1,7 @@
 package top.ailisihana.edge.device.core;
 
-import top.ailisihana.edge.device.enums.DispatchMode;
+import top.ailisihana.edge.device.enums.CommMode;
+import top.ailisihana.edge.device.enums.QueueChannel;
 import top.ailisihana.edge.device.utils.HexUtils;
 
 import java.io.ByteArrayOutputStream;
@@ -77,12 +78,12 @@ public class DeviceCore {
     @FunctionalInterface
     public interface TaskParser<T> {
         /**
-         * @param readBytes  接收到的字节
-         * @param writeBytes 发送的字节
+         * @param receiveBytes 接收到的字节
+         * @param sendBytes    发送的字节
          * @return 解析后的业务结果
          * @throws Exception 业务校验不通过时抛出异常
          */
-        T parse(byte[] readBytes, byte[] writeBytes) throws Exception;
+        T parse(byte[] receiveBytes, byte[] sendBytes) throws Exception;
     }
 
     interface CommCallbackWrapper extends BiConsumer<byte[], byte[]> {
@@ -108,166 +109,44 @@ public class DeviceCore {
     }
 
     /**
-     * 写入数据
+     * 发送(基础方法)
      *
-     * @param dispatchMode 调度策略
-     * @param writeBytes   写入数据
-     * @param priority     优先级
-     * @param retryCount   重试次数
-     * @param dataReceived 接收到响应的回调
-     */
-    public final void write(DispatchMode dispatchMode, byte[] writeBytes, int priority, int retryCount, BiConsumer<byte[], byte[]> dataReceived) {
-        this.commDispatcher.write(dispatchMode, writeBytes, priority, retryCount, dataReceived);
-    }
-
-    /**
-     * 写入数据
-     * 优先级为10，重试0次
-     *
-     * @param writeBytes
-     * @param dataReceived 接收到响应的回调
-     */
-    public final void write(byte[] writeBytes, BiConsumer<byte[], byte[]> dataReceived) {
-        this.commDispatcher.write(DispatchMode.SEQUENTIAL, writeBytes, 10, 0, dataReceived);
-    }
-
-    /**
-     * 写入数据
-     * 优先级为10，重试0次，无回调
-     *
-     * @param writeBytes
-     */
-    public final void write(byte[] writeBytes) {
-        this.commDispatcher.write(DispatchMode.SEQUENTIAL, writeBytes, 10, 0, this::callback);
-    }
-
-    /**
-     * 写入数据
-     * 优先级为10，重试0次，无回调
-     *
-     * @param writeBytes
+     * @param queueChannel
+     * @param commMode
+     * @param bytes
+     * @param priority
+     * @param retryCount
      * @param timeout
+     * @param dataReceived
      */
-    public final void write(byte[] writeBytes, long timeout) {
-        this.commDispatcher.write(DispatchMode.SEQUENTIAL, writeBytes, 10, 0, timeout, this::callback);
+    public void send(QueueChannel queueChannel, CommMode commMode, byte[] bytes, int priority, int retryCount, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
+        this.commDispatcher.write(queueChannel, commMode, bytes, priority, retryCount, timeout, dataReceived);
     }
 
     /**
-     * 写入数据
-     * 优先级为10，重试0次，无回调
+     * 异步发送
      *
-     * @param writeBytes
-     * @param timeout
-     * @param dataReceived 回调
+     * @param bytes    发送数据
+     * @param priority 优先级
      */
-    public final void write(byte[] writeBytes, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
-        this.commDispatcher.write(DispatchMode.SEQUENTIAL, writeBytes, 10, 0, timeout, dataReceived);
+    public void sendAsync(byte[] bytes, int priority) {
+        this.commDispatcher.write(QueueChannel.NORMAL, CommMode.FIRE_AND_FORGET, bytes, priority, 0, 0, null);
     }
+
 
     /**
-     * 写入数据
+     * 同步发送(包装成同步)
      *
-     * @param writeBytes   写入的byte数组
-     * @param retryCount   重试次数
-     * @param timeout      单条命令超时时间
-     * @param dataReceived 业务处理回调函数
-     */
-    public final void write(byte[] writeBytes, int retryCount, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
-        this.commDispatcher.write(DispatchMode.SEQUENTIAL, writeBytes, 10, retryCount, timeout, dataReceived);
-    }
-
-    public final void write(byte[] writeBytes, DispatchMode dispatchMode, int priority, int retryCount, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
-        this.commDispatcher.write(dispatchMode, writeBytes, priority, retryCount, timeout, dataReceived);
-    }
-
-    /**
-     * 写入ASCII码数据
-     *
-     * @param writeASCII
-     */
-    public final void write(String writeASCII) {
-        byte[] bytes = writeASCII.getBytes(this.commDispatcher.getCharset());
-        this.write(bytes);
-    }
-
-    public final void write(String writeASCII, long timeout) {
-        byte[] bytes = writeASCII.getBytes(this.commDispatcher.getCharset());
-        this.write(bytes, timeout);
-    }
-
-    public final void write(String writeASCII, int retryCount, long timeout) {
-        byte[] writeBytes = writeASCII.getBytes(this.commDispatcher.getCharset());
-        this.commDispatcher.write(DispatchMode.SEQUENTIAL, writeBytes, 10, retryCount, timeout, this::callback);
-    }
-
-    public final void write(String writeASCII, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
-        byte[] writeBytes = writeASCII.getBytes(this.commDispatcher.getCharset());
-        this.commDispatcher.write(DispatchMode.SEQUENTIAL, writeBytes, 10, 0, timeout, dataReceived);
-    }
-
-    public final void write(String writeASCII, BiConsumer<byte[], byte[]> dataReceived) {
-        byte[] writeBytes = writeASCII.getBytes(this.commDispatcher.getCharset());
-        this.commDispatcher.write(DispatchMode.SEQUENTIAL, writeBytes, 10, 0, dataReceived);
-    }
-
-    public final void write(String writeASCII, int retryCount, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
-        byte[] writeBytes = writeASCII.getBytes(this.commDispatcher.getCharset());
-        this.commDispatcher.write(DispatchMode.SEQUENTIAL, writeBytes, 10, retryCount, timeout, dataReceived);
-    }
-
-    /**
-     * 写入ascii码字符串
-     *
-     * @param writeASCII
-     * @param dispatchMode 队列策略
-     * @param priority     优先级
-     * @param retryCount   重试次数
-     * @param timeout      超时时间
-     * @param dataReceived 回调业务解析函数
-     */
-    public final void write(String writeASCII, DispatchMode dispatchMode, int priority, int retryCount, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
-        byte[] writeBytes = writeASCII.getBytes(this.commDispatcher.getCharset());
-        this.commDispatcher.write(dispatchMode, writeBytes, priority, retryCount, timeout, dataReceived);
-    }
-
-
-    public final <T> T writeSync(String ascii, int retryCount, long timeout, BiFunction<byte[], byte[], T> parser) throws Exception {
-        byte[] frame = ascii.getBytes(this.commDispatcher.getCharset());
-        return this.writeSync(frame, DispatchMode.SEQUENTIAL, 10, retryCount, timeout, parser);
-    }
-
-    public final <T> T writeSync(String ascii, int priority, int retryCount, long timeout, BiFunction<byte[], byte[], T> parser) throws Exception {
-        byte[] frame = ascii.getBytes(this.commDispatcher.getCharset());
-        return this.writeSync(frame, DispatchMode.SEQUENTIAL, priority, retryCount, timeout, parser);
-    }
-
-    public final <T> T writeSync(String ascii, DispatchMode dispatchMode, int priority, int retryCount, long timeout, BiFunction<byte[], byte[], T> parser) throws Exception {
-        byte[] frame = ascii.getBytes(this.commDispatcher.getCharset());
-        return this.writeSync(frame, dispatchMode, priority, retryCount, timeout, parser);
-    }
-
-    public final <T> T writeSync(byte[] bytes, int retryCount, long timeout, BiFunction<byte[], byte[], T> parser) throws Exception {
-        return this.writeSync(bytes, DispatchMode.SEQUENTIAL, 10, retryCount, timeout, parser);
-    }
-
-    public final <T> T writeSync(byte[] bytes, int priority, int retryCount, long timeout, BiFunction<byte[], byte[], T> parser) throws Exception {
-        return this.writeSync(bytes, DispatchMode.SEQUENTIAL, priority, retryCount, timeout, parser);
-    }
-
-    /**
-     * 同步写入(包装成同步)
-     *
-     * @param frame        写入数据
-     * @param dispatchMode 队列策略
-     * @param priority     优先级
-     * @param retryCount   重试次数
-     * @param timeout      单次超时时间
-     * @param parser       回调业务解析函数
+     * @param bytes      发送数据
+     * @param priority   优先级
+     * @param retryCount 重试次数
+     * @param timeout    单次超时时间
+     * @param parser     回调业务解析函数
      * @param <T>
      * @return
      * @throws Exception
      */
-    public final <T> T writeSync(byte[] frame, DispatchMode dispatchMode, int priority, int retryCount, long timeout, BiFunction<byte[], byte[], T> parser) throws Exception {
+    public final <T> T sendSync(byte[] bytes, int priority, int retryCount, long timeout, BiFunction<byte[], byte[], T> parser) throws Exception {
         CompletableFuture<T> future = new CompletableFuture<>();
 
         // 创建一个复合包装器
@@ -313,7 +192,7 @@ public class DeviceCore {
         };
 
         // 依然调用底层的 write 压入队列
-        this.write(frame, dispatchMode, priority, retryCount, timeout, callbackWrapper);
+        this.send(QueueChannel.PRIORITY, CommMode.WAIT_RESPONSE, bytes, priority, retryCount, timeout, callbackWrapper);
 
         try {
             return future.get();
@@ -339,8 +218,6 @@ public class DeviceCore {
             // 灌入缓冲区
             try {
                 receiveBuffer.write(rawBytes);
-                byte[] tmpData = receiveBuffer.toByteArray();
-                System.out.println("[收到设备原始数据 | 当前缓冲区全量数据]：" + HexUtils.bytesToHexString(tmpData));
             } catch (IOException ignored) {
             }
 
@@ -390,11 +267,11 @@ public class DeviceCore {
      * 基础校验
      * 验证这串数据是不是一个合法的
      *
-     * @param readBytes
+     * @param receiveBytes
      * @return
      */
-    protected boolean validate(byte[] readBytes) {
-        if (readBytes == null || readBytes.length < 1) {
+    protected boolean validate(byte[] receiveBytes) {
+        if (receiveBytes == null || receiveBytes.length < 1) {
             return false;
         }
         return true;
@@ -404,38 +281,38 @@ public class DeviceCore {
      * 强校验
      * 如果是多设备共享通信调度层，必须重写该方法，通过(拨码器地址)等设备唯一ID进行匹配
      *
-     * @param writeBytes 写入
-     * @param readBytes  读取
+     * @param sendBytes    发送
+     * @param receiveBytes 当前接收
      * @return
      */
-    protected boolean isMatch(byte[] writeBytes, byte[] readBytes) {
-        if (readBytes == null || readBytes.length < 1) return false;
-        return validate(readBytes);
+    protected boolean isMatch(byte[] sendBytes, byte[] receiveBytes) {
+        if (receiveBytes == null || receiveBytes.length < 1) return false;
+        return validate(receiveBytes);
     }
 
     /**
      * 接收到设备主动上报数据时
      * 如果是多设备共享通信调度层，必须重写该方法，通过(拨码器地址)等设备唯一ID进行匹配
      *
-     * @param readBytes 读取到的设备完整协议帧数据
+     * @param receiveBytes 接收到的设备完整协议帧数据
      */
-    public void onDeviceReported(byte[] readBytes) {
+    public void onDeviceReported(byte[] receiveBytes) {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
         String now = LocalDateTime.now().format(formatter);
 
-        System.out.println(now + " 被标记为主动上报的帧:" + HexUtils.bytesToHexString(readBytes));
+        System.out.println(now + " 被标记为主动上报的帧:" + HexUtils.bytesToHexString(receiveBytes));
     }
 
     /**
      * 可作为默认回调
      *
-     * @param readBytes
-     * @param writeBytes
+     * @param receiveBytes
+     * @param sendBytes
      */
-    protected void callback(byte[] readBytes, byte[] writeBytes) {
+    protected void callback(byte[] receiveBytes, byte[] sendBytes) {
         System.out.println("进入默认回调:");
-        System.out.println("发送:" + HexUtils.bytesToHexString(writeBytes));
-        System.out.println("接收:" + HexUtils.bytesToHexString(readBytes));
+        System.out.println("发送:" + HexUtils.bytesToHexString(sendBytes));
+        System.out.println("接收:" + HexUtils.bytesToHexString(receiveBytes));
     }
 
     /**

@@ -1,5 +1,7 @@
 package top.ailisihana.edge.device.channel;
 
+import top.ailisihana.edge.device.utils.NetUtils;
+
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -18,6 +20,8 @@ public class UdpChannel extends CommChannel<DatagramSocket, DatagramPacket> {
     private Thread receiveThread;
 
     public int localPort;
+
+    public String localHost;
 
     public int remotePort;
 
@@ -54,7 +58,7 @@ public class UdpChannel extends CommChannel<DatagramSocket, DatagramPacket> {
             close();
         }
 
-        socket = new DatagramSocket(localPort);
+        socket = new DatagramSocket(localPort, InetAddress.getByName(NetUtils.getLocalIp()));
         // 设置 2 秒超时。2秒内没收到任何UDP包，receive() 就会解开阻塞并抛出 SocketTimeoutException
         socket.setSoTimeout(2000);
         isOpen = true;
@@ -62,6 +66,7 @@ public class UdpChannel extends CommChannel<DatagramSocket, DatagramPacket> {
         triggerOpen(socket);
         startReceiveThread();
         this.localPort = socket.getLocalPort();
+        this.localHost = socket.getLocalAddress().getHostName();
     }
 
     @Override

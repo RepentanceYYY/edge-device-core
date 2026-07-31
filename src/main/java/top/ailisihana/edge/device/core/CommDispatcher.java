@@ -1,7 +1,7 @@
 package top.ailisihana.edge.device.core;
 
 import top.ailisihana.edge.device.enums.CommMode;
-import top.ailisihana.edge.device.enums.DispatchMode;
+import top.ailisihana.edge.device.enums.QueueChannel;
 import top.ailisihana.edge.device.model.Task;
 import top.ailisihana.edge.device.utils.HexUtils;
 
@@ -172,101 +172,46 @@ public abstract class CommDispatcher {
         return task;
     }
 
-
     /**
      * 写入数据
      *
-     * @param writeBytes 写入的数据
-     * @param priority   优先级
-     * @param retryCount 重试次数
-     */
-    public void write(byte[] writeBytes, int priority, int retryCount) {
-        this.enqueueAction(DispatchMode.SEQUENTIAL, writeBytes, priority, retryCount, null);
-    }
-
-    /**
-     * 写入数据
-     *
-     * @param writeBytes 写入的数据
-     * @param priority   优先级
-     * @param retryCount 重试次数
-     * @param timeout    响应超时时间
-     */
-    public void write(byte[] writeBytes, int priority, int retryCount, long timeout) {
-        this.enqueueAction(DispatchMode.SEQUENTIAL, writeBytes, priority, retryCount, timeout, null);
-    }
-
-    /**
-     * 写入数据
-     *
-     * @param strategy     队列策略
-     * @param writeBytes   写入的数据
-     * @param priority     优先级
-     * @param retryCount   重试次数
-     * @param dataReceived 响应回调
-     */
-    public void write(DispatchMode strategy, byte[] writeBytes, int priority, int retryCount, BiConsumer<byte[], byte[]> dataReceived) {
-        this.enqueueAction(strategy, writeBytes, priority, retryCount, dataReceived);
-    }
-
-    /**
-     * 写入数据
-     *
-     * @param strategy     队列策略
+     * @param queueChannel 队列策略
+     * @param commMode     通信模式
      * @param writeBytes   写入的数据
      * @param priority     优先级
      * @param retryCount   重试次数
      * @param timeout      响应超时时间
      * @param dataReceived 响应回调
      */
-    public void write(DispatchMode strategy, byte[] writeBytes, int priority, int retryCount, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
-        this.enqueueAction(strategy, writeBytes, priority, retryCount, timeout, dataReceived);
+    public void write(QueueChannel queueChannel, CommMode commMode, byte[] writeBytes, int priority, int retryCount, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
+        this.enqueueAction(queueChannel, commMode, writeBytes, priority, retryCount, timeout, dataReceived);
     }
+
 
     /**
      * 入队操作
      *
-     * @param strategy
-     * @param writeBytes
-     * @param priority
-     * @param retryCount
-     * @param dataReceived
-     */
-    protected void enqueueAction(DispatchMode strategy, byte[] writeBytes, int priority, int retryCount, BiConsumer<byte[], byte[]> dataReceived) {
-
-        if (writeBytes == null || writeBytes.length < 1) return;
-
-        Task task = new Task(writeBytes, priority, retryCount, dataReceived);
-
-        switch (strategy) {
-            case PRIORITY -> this.priorityQueue.offer(task);
-            case SEQUENTIAL -> this.concurrentLinkedQueue.offer(task);
-        }
-        executor.submit(this::processNextTask);
-    }
-
-    /**
-     * 入队操作
-     *
-     * @param strategy
+     * @param queueChannel
+     * @param commMode
      * @param writeBytes
      * @param priority
      * @param retryCount
      * @param timeout
      * @param dataReceived
      */
-    protected void enqueueAction(DispatchMode strategy, byte[] writeBytes, int priority, int retryCount, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
+    protected void enqueueAction(QueueChannel queueChannel, CommMode commMode, byte[] writeBytes, int priority, int retryCount, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
 
         if (writeBytes == null || writeBytes.length < 1) return;
 
-        Task task = new Task(writeBytes, priority, retryCount, timeout, dataReceived);
+        Task task = new Task(writeBytes, commMode, priority, retryCount, timeout, dataReceived);
 
-        switch (strategy) {
+        switch (queueChannel) {
             case PRIORITY -> this.priorityQueue.offer(task);
-            case SEQUENTIAL -> this.concurrentLinkedQueue.offer(task);
+            case NORMAL -> this.concurrentLinkedQueue.offer(task);
         }
         executor.submit(this::processNextTask);
     }
+
 
     /**
      * 处理下一个任务
@@ -279,7 +224,7 @@ public abstract class CommDispatcher {
             int retries = initialRetryCount;
             boolean success = false;
             byte[] responseData = null;
-            CommMode strategy = task.getActionStrategy();
+            CommMode strategy = task.getCommMode();
 
             // 用于记录最后一次发生的异常（无论是通信超时还是业务校验失败）
             Exception lastException = null;

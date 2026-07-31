@@ -35,6 +35,23 @@ public class Task implements Comparable<Task> {
     }
 
     /**
+     * @param writeBytes   写入的数据
+     * @param commMode     通信模式
+     * @param priority     优先级
+     * @param retryCount   重试次数
+     * @param timeout      响应超时时间
+     * @param dataReceived 回调函数
+     */
+    public Task(byte[] writeBytes, CommMode commMode, int priority, int retryCount, long timeout, BiConsumer<byte[], byte[]> dataReceived) {
+        this.writeBytes = writeBytes;
+        this.commMode = commMode;
+        this.priority = priority;
+        this.retryCount = retryCount;
+        this.timeout = timeout;
+        this.dataReceived = dataReceived;
+    }
+
+    /**
      * 写入的数据
      */
     private byte[] writeBytes;
@@ -110,11 +127,11 @@ public class Task implements Comparable<Task> {
         this.retryCount = retryCount;
     }
 
-    public CommMode getActionStrategy() {
+    public CommMode getCommMode() {
         return commMode;
     }
 
-    public void setActionStrategy(CommMode commMode) {
+    public void setCommMode(CommMode commMode) {
         this.commMode = commMode;
     }
 }
